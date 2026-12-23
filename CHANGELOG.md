@@ -167,6 +167,16 @@ matching section — see [CONTRIBUTING.md](CONTRIBUTING.md#changelog).
 
 ## CLI and HTTP API
 
+- **2026-12-23 — Horizon `network_passphrase` check at startup and `-skip-network-check`.**
+  Live scans (`scan`, `attestation`, `history`, `verify`, and `serve`) now
+  fetch the Horizon root document (`GET <horizon-url>/`) once per endpoint
+  configuration at startup and verify its `network_passphrase` against the
+  declared network, in addition to the hostname check. Mismatches, missing
+  passphrases, oversized responses, and fetch errors fail fast, naming both the
+  declared network/passphrase and the reported value on mismatch. Pass
+  `-skip-network-check` to skip only this passphrase fetch (prints a warning to
+  stderr); `-replay` skips it automatically
+  ([#796](https://github.com/use-assay/Assay/issues/796)).
 - **2026-12-22 — JSON error body for a handler panic.** A recovered panic now
   answers `500` with the documented error shape, the new code `internal_error`
   and a `request_id` matching `X-Request-Id`, instead of a closed connection
