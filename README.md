@@ -109,6 +109,7 @@ Check an attestation, investigate a verdict, audit what Assay claims.
 | [docs/history.md](docs/history.md) | The observation history API: what is retained, for how long, and what an empty history means |
 | [docs/differential.md](docs/differential.md) | Differential derivation: an independent re-derivation of ledger facts, compared against what the scanner produced |
 | [docs/debugging-a-verdict.md](docs/debugging-a-verdict.md) | A systematic procedure for investigating a surprising verdict back to its source |
+| [docs/consuming-reports.md](docs/consuming-reports.md) | How a client should branch on `undetermined`, `stale`, `unevaluated`, `mechanics` and severity, with a fail-closed default |
 | [docs/fail-closed.md](docs/fail-closed.md) | Every place a failure could influence the answer, classified as fail-closed or not, with the evidence |
 | [docs/ever-escalated-marker.md](docs/ever-escalated-marker.md) | Design (not implemented): an on-chain record that closes the reputation/attribution threat class |
 | [docs/threat-model.md](docs/threat-model.md) | The actors, what each can do, and which attacks Assay defends against, accepts, or scopes out |
@@ -136,6 +137,10 @@ Read or change the code, or review a design.
 | [docs/multi-attestor.md](docs/multi-attestor.md) | Design (for review): approaches to multi-attestor writes, answering #88 |
 | [docs/automerge.md](docs/automerge.md) | The automerge bot: when it squash-merges automatically and how to fix a stalled PR |
 | [docs/testing.md](docs/testing.md) | Package-level testing guide: which test belongs where, and how CI runs them |
+| [docs/release-tag.md](docs/release-tag.md) | Annotated release tag message format and validation |
+| [docs/release-notes-policy.md](docs/release-notes-policy.md) | What release notes must say and how the release workflow checks them |
+| [docs/tag-message.md](docs/tag-message.md) | Required preimage and ABI lines in annotated release tags |
+| [docs/tag-policy.md](docs/tag-policy.md) | Release tag naming and validation policy |
 | [docs/automerge.md](docs/automerge.md) | How the automerge bot evaluates and merges pull requests, and how to dry-run changes |
 | [docs/mutation-catalogue.md](docs/mutation-catalogue.md) | The mutation catalogue and baseline: which mutations were applied by hand, and what the tests caught |
 | [docs/automerge.md](docs/automerge.md) | How the pull-request automerge bot decides whether to merge or leave guidance |

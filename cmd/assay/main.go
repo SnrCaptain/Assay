@@ -136,6 +136,12 @@ The scan command additionally accepts:
   -replay DIR             serve every upstream response from a recording;
                           an unrecorded request fails loudly instead of
                           reaching the network
+  -timeout D              deadline for each scan (default 30s; must be
+                          positive)
+  -fail-on LEVEL          exit 3 when the severity is at or above LEVEL (low,
+                          medium, high or critical); an unevaluated severity
+                          always fails
+  -fail-on-undetermined   exit 3 when any check could not reach a conclusion
 
 The attestation command additionally accepts:
   -preimage-version V     render the preimage under encoding V (v1, v2, v3,
@@ -144,10 +150,14 @@ The attestation command additionally accepts:
                           reproduced from a fresh scan
   -bundle OUT             also write an offline verification bundle (raw
                           source bytes, report, preimage, digest) to OUT
+  -timeout D              deadline for the scan (default 30s; must be
+                          positive)
 
 The history command additionally accepts:
   -server URL             fetch history from a running assay server instead of
                           computing from a local scan (e.g. http://localhost:8080)
+  -timeout D              deadline for the scan or server request (default
+                          30s; must be positive)
 
 The verify command additionally accepts:
   -registry-rpc URL       Soroban RPC endpoint for the registry (env ASSAY_RPC_URL)
@@ -167,12 +177,15 @@ The serve command additionally accepts:
   -observe FILE           path to asset list file (text lines or attested.json) for scheduled observation
   -observe-interval DURATION
                           interval between scheduled scans (default 6h)
+  -scan-timeout D         deadline for one /api/v1/scan or /api/v1/attestation
+                          request (default 30s; must be positive)
   -scan-rate RPS          per-client /api/v1/scan refill rate in requests/s (default 0: off; env ASSAY_SCAN_RATE)
   -scan-burst N           per-client /api/v1/scan burst size when -scan-rate > 0 (default 10; env ASSAY_SCAN_BURST)
   -exposure-rate RPS      per-client /api/v1/exposure refill rate in requests/s (default 1; env ASSAY_EXPOSURE_RATE)
   -exposure-burst N       per-client /api/v1/exposure burst size (default 5; env ASSAY_EXPOSURE_BURST)
   -trusted-proxies CIDR[,CIDR...]
                           trusted reverse proxy CIDRs for rate limiting
+  -cors-origin ORIGIN     allowed CORS origin for /api/ paths (* default, empty disables)
   -attested FILE          attested-set file (attested.json format); /readyz
                           then reports the registry's attested, unattested
                           and stale counts for that set

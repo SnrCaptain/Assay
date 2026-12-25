@@ -87,6 +87,10 @@ type Server struct {
 	// at GET /metrics. Nil-safe: the handlers treat a nil Metrics as
 	// "nothing counted", never as a crash.
 	Metrics *Metrics
+	// ScanTimeout bounds each /api/v1/scan and /api/v1/attestation request
+	// (#757); assay serve -scan-timeout sets it. Zero or negative uses
+	// DefaultScanTimeout.
+	ScanTimeout time.Duration
 	// Verifier is the built in-browser bundle verifier GET /verify loads from
 	// VerifierPath (#631). Nil serves the page with a 404 for the module, which
 	// the page explains; assay serve -verifier-dir sets it.
@@ -124,6 +128,17 @@ type Server struct {
 	// headers are trusted for client key extraction in rate limiters.
 	// When empty, X-Forwarded-For is never trusted and RemoteAddr is used directly.
 	TrustedProxies []*net.IPNet
+	// CORSOrigin is the origin allowed to call /api/ paths from a browser.
+	// "*" allows any origin (the default); an empty value disables CORS
+	// headers entirely. A specific origin is echoed only when the request's
+	// Origin header matches it. Comma-separated values allow several origins.
+	CORSOrigin string
+	// Aliases kept so callers and tests can use either spelling.
+	CorsOrigin     string
+	CORSOrigins    []string
+	CorsOrigins    []string
+	AllowedOrigin  string
+	AllowedOrigins []string
 	// eventsClients holds active SSE client channels and the network each one
 	// subscribed to, so a testnet stream never carries a pubnet transition.
 	eventsClients map[chan []byte]horizon.Network
@@ -148,7 +163,7 @@ type Server struct {
 // NewServer returns a Server backed by the production scanner and an in-memory
 // observation history that does not survive a restart.
 func NewServer(log *slog.Logger) *Server {
-	return &Server{Scanner: scan.New(), History: history.New(), Metrics: NewMetrics(), Log: log}
+	return &Server{Scanner: scan.New(), History: history.New(), Metrics: NewMetrics(), Log: log, CORSOrigin: "*"}
 }
 
 // Routes lists every route Handler registers, in the "METHOD /path" form
@@ -157,6 +172,7 @@ func NewServer(log *slog.Logger) *Server {
 // the same list to hold openapi.yaml to the surface the server actually serves.
 var Routes = []string{
 	"GET /api/v1/meta",
+	"GET /api/v1/checks",
 	"GET /api/v1/scan",
 	"POST /api/v1/scan/batch",
 	"GET /api/v1/history",
@@ -212,6 +228,7 @@ func (s *Server) Handler() http.Handler {
 
 	handlers := map[string]http.HandlerFunc{
 		"GET /api/v1/meta":        s.handleMeta,
+		"GET /api/v1/checks":      s.handleChecks,
 		"GET /api/v1/scan":        scanHandler,
 		"POST /api/v1/scan/batch": s.handleBatchScan,
 		"GET /api/v1/history":     s.handleHistory,
@@ -256,13 +273,18 @@ type Meta struct {
 	SchemaVersion  int    `json:"schema_version"`
 	RouteVersion   string `json:"route_version"`
 	ScannerVersion string `json:"scanner_version"`
+	// Network is the network the server's scans read from by default. A
+	// client can use it to decide which ?network= value to send first.
+	Network string `json:"network"`
 }
 
 func (s *Server) handleMeta(w http.ResponseWriter, _ *http.Request) {
+	ns, _ := s.defaultNetwork()
 	writeJSON(w, http.StatusOK, Meta{
 		SchemaVersion:  mechanics.ReportSchemaVersion,
 		RouteVersion:   "v1",
 		ScannerVersion: version.Report(),
+		Network:        NetworkName(ns.network),
 	})
 }
 
@@ -331,6 +353,10 @@ func (w *apiErrorWriter) Write(p []byte) (int, error) {
 	}
 	return n, nil
 }
+
+// Unwrap lets http.ResponseController reach the real writer, for example to
+// lift the write deadline on a long-lived stream.
+func (w *apiErrorWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 // Flush keeps the SSE handler's http.Flusher assertion working through the
 // wrapper; without it the events endpoint would answer 500.
@@ -441,7 +467,7 @@ func (s *Server) handleScan(w http.ResponseWriter, r *http.Request) {
 	}
 	scanner := ns.scanner
 
-	ctx, cancel := context.WithTimeout(r.Context(), DefaultScanTimeout)
+	ctx, cancel := context.WithTimeout(r.Context(), s.scanTimeout())
 	defer cancel()
 
 	// A CODE-ISSUER input is parsed locally; a C… contract input is resolved
@@ -644,6 +670,12 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// The server-wide WriteTimeout bounds the whole response, which would cut a
+	// long-lived stream. Lift it for this connection only; other routes keep it.
+	// An error means the writer cannot set deadlines (a test recorder), so the
+	// stream has none to lift.
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Time{})
+
 	// Create a channel for this client.
 	clientCh := make(chan []byte, 10)
 
@@ -757,4 +789,12 @@ func (s *Server) scanStatusFor(report *mechanics.Report, err error) int {
 		return http.StatusBadGateway
 	}
 	return http.StatusOK
+}
+
+// scanTimeout is the deadline for one scan or attestation request.
+func (s *Server) scanTimeout() time.Duration {
+	if s.ScanTimeout > 0 {
+		return s.ScanTimeout
+	}
+	return DefaultScanTimeout
 }

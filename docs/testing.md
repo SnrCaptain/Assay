@@ -163,6 +163,7 @@ test pass on input no real capture could produce.
 | `internal/mechanics/testdata/PROVENANCE.md` | Every source URL and capture date | Provenance for all styles |
 | `internal/mechanics/testdata/manifest.json` | Machine-readable dataset and labels | Style 3 |
 | `internal/attest/testdata/vectors/` | `<name>.preimage` and `<name>.digest` golden bytes | Style 3 |
+| `internal/scan/testdata/testnet/replay/` | A `-record` recording of one live testnet scan, replayed offline by `TestTestnetReplayScan`; provenance in `internal/scan/testdata/testnet/README.md` | Style 1 |
 | Inline constants in `*_test.go` | Captured response bodies replayed by `httptest`, with the capture date and URL in the test header | Style 1 |
 
 When you capture a new fixture, record the date and the URL it came from — in
@@ -399,6 +400,25 @@ it, which is the point. Re-recording the replay is `make record-e2e-replay`;
 the script refuses a recording that no longer reproduces every state, and the
 recording's README lists the few entries that are constructed rather than
 recorded.
+
+## Fuzzing Go targets
+
+`make test` replays every committed fuzz seed corpus, while `make fuzz`
+discovers and fuzzes every `Fuzz*` target in the module using the same script
+CI runs ([`scripts/fuzz.sh`](../scripts/fuzz.sh)):
+
+```sh
+make fuzz                                         # all discovered targets, 5m each
+make fuzz FUZZTIME=30s                            # all targets with a shorter budget
+make fuzz FUZZTIME=1m FUZZ_FILTER=FuzzParseAsset  # filter by package or target
+./scripts/fuzz.sh --list                          # print discovered "<package> <target>" pairs
+```
+
+To run a single target directly with `go test`:
+
+```sh
+go test ./internal/scan/ -run '^$' -fuzz '^FuzzParseAsset$' -fuzztime 1m
+```
 
 ## Sequence fuzzing the registry contract
 

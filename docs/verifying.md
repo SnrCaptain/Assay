@@ -65,6 +65,14 @@ in [offline-bundle.md](offline-bundle.md).
 
 ## Step 0: verify the binary before you run it
 
+The same checks are automated by `scripts/verify-release.sh TAG`, which
+downloads the release, runs `sha256sum -c assay.sha256`, and runs
+`gh attestation verify assay`. Use it instead of typing the commands by hand:
+
+```sh
+scripts/verify-release.sh v0.1.1
+```
+
 Everything below runs `./assay`. If you have not checked where that binary came
 from, a matching `evidence_hash` is still a statement made by an unverified
 program: the scanner computes the hash, so whoever built the scanner chooses

@@ -17,11 +17,16 @@ the exposure page, the operational probes, and a single-file UI.
 
 ## CORS Policy
 
-Every `/api/v1/*` path sets `Access-Control-Allow-Origin: *`. Browser
-front-end integrators may call the read-only GET endpoints cross-origin
-without a proxy. Preflight `OPTIONS` requests to any `/api/` path are
-answered with `204 No Content`. The UI is served same-origin and does not
-carry these headers.
+By default every `/api/v1/*` path sets `Access-Control-Allow-Origin: *`.
+Browser front-end integrators may call the read-only GET endpoints
+ cross-origin without a proxy. Preflight `OPTIONS` requests to any `/api/`
+path are answered with `204 No Content`. The UI is served same-origin and does
+not carry these headers.
+
+The allowed origin is configurable with `assay serve -cors-origin` (or
+`ASSAY_CORS_ORIGIN`): `*` (the default) allows any origin, an empty value
+sends no CORS headers, and a specific origin is echoed only when the request's
+`Origin` header matches. Comma-separated values allow several origins.
 
 Exposed response headers: `X-Request-Id`, `X-Assay-Undetermined`,
 `X-Assay-Oldest-Evidence-Age`, `Retry-After`.
@@ -220,6 +225,31 @@ outside its evidence preimage, so hashes stay stable while two verdicts can
 still be told apart by the build that produced them. The embedded UI calls this before
 rendering and refuses to render a report whose `schema_version` it does not
 know, showing a reload prompt instead.
+
+### `GET /api/v1/checks`
+
+Lists every check the server's scanner runs, once each, sorted by `id` — the
+order a report's `check_set` and the evidence preimage use:
+
+```json
+{
+  "checks": [
+    {
+      "id": "capability",
+      "description": "Maps the issuer's authorization flags to a capability severity: …",
+      "inputs": ["Asset", "HorizonURL", "Issuer", "IssuerFetchedAt", "IssuerLedger", "Network", "Stat", "StatFetchedAt", "StatLedger"]
+    },
+    …
+  ]
+}
+```
+
+The list is built from the scanner's own check table at request time, so a
+client labelling a report's findings reads the same `id` and description the
+scanner uses (the text `assay checks` prints) instead of copying
+[checks.md](checks.md). `inputs` names the scan subject fields the check reads,
+which are the sources it depends on. A check has no fixed severity: severity
+is decided per scan and reported on each finding.
 
 ### `GET /api/v1/scan?asset=CODE-ISSUER`
 
@@ -620,9 +650,13 @@ emitted as:
 - `assay_scheduler_last_start_age_seconds`: gauge, seconds since the last scheduled observation started (`-1` if none).
 - `assay_scheduler_last_success_age_seconds`: gauge, seconds since the last successful scheduled observation (`-1` if none).
 - `assay_scheduler_failures_total`: counter, failed scheduled observation scans.
+- `assay_build_info{version="...",commit="...",network="..."}`: gauge, always `1`, one series per network the server answers. `version` is the build's version (a release tag, or `dev` / `dev+<commit>` for a development build); `commit` is the VCS revision, empty when the build carries none.
 
 The three scheduler series describe the whole server, not one network, so they
-carry no `network` label.
+carry no `network` label. `assay_build_info` carries the network it answers for.
+It is emitted only in the Prometheus format, so scrape it with `?format=prometheus`
+(for example `curl -s 'localhost:8080/metrics?format=prometheus' | grep build_info`);
+the default JSON body does not carry it.
 
 The JSON body carries the same scheduler values as `scheduler_last_start_age_seconds`,
 `scheduler_last_success_age_seconds`, and `scheduler_failures`.

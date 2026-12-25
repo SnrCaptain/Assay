@@ -134,6 +134,8 @@ jobs:
             echo "::error::tag $tag does not point into main; releases are cut from main"
             exit 1
           fi
+          # See docs/release-tag.md for the exact format, examples and the
+          # local check (scripts/check-tag-message.sh).
           message="$(git for-each-ref "refs/tags/$tag" --format='%(contents)')"
           if ! printf '%s\n' "$message" | grep -qE '^Preimage: assay-evidence-v[0-9]+$'; then
             echo "::error::tag message needs a line 'Preimage: assay-evidence-vN'"

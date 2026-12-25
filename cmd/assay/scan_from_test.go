@@ -127,3 +127,60 @@ func TestScanFromRejectsPositionalAndBadParallel(t *testing.T) {
 		t.Fatal("expected an error for -parallel above 8")
 	}
 }
+
+func multiScanDeps(out, errOut *bytes.Buffer) commandDeps {
+	return commandDeps{
+		stdout: out, stderr: errOut,
+		scan: func(_ context.Context, a mechanics.Asset) (*mechanics.Report, error) {
+			return &mechanics.Report{Asset: a}, nil
+		},
+		scanner: newScanner,
+		serve:   func([]string, *slog.Logger) error { return nil },
+	}
+}
+
+// Several positional assets scan as a batch and print one NDJSON line each.
+func TestScanSeveralPositionalAssets(t *testing.T) {
+	var out, errOut bytes.Buffer
+	d := multiScanDeps(&out, &errOut)
+	if err := runWith([]string{"scan", "USDC-" + cliIssuer, "AQUA-" + cliIssuer}, d); err != nil {
+		t.Fatalf("runWith = %v, want nil", err)
+	}
+	if got := len(strings.Split(strings.TrimSpace(out.String()), "\n")); got != 2 {
+		t.Fatalf("got %d lines, want 2", got)
+	}
+}
+
+// -f is an alias for -from; giving both is refused.
+func TestScanFileFlagAliasesFrom(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "assets.txt")
+	if err := os.WriteFile(path, []byte("USDC-"+cliIssuer+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	if err := runWith([]string{"scan", "-f", path}, multiScanDeps(&out, &errOut)); err != nil {
+		t.Fatalf("scan -f = %v, want nil", err)
+	}
+	if got := len(strings.Split(strings.TrimSpace(out.String()), "\n")); got != 1 {
+		t.Fatalf("got %d lines, want 1", got)
+	}
+	if err := runWith([]string{"scan", "-f", path, "-from", path}, multiScanDeps(&out, &errOut)); err == nil {
+		t.Fatal("expected an error for -f with -from")
+	}
+}
+
+// A batch has no single holder or text rendering, so those combinations fail.
+func TestScanSeveralAssetsRejectsHolderTextAndBadParallel(t *testing.T) {
+	assets := []string{"USDC-" + cliIssuer, "AQUA-" + cliIssuer}
+	for _, extra := range [][]string{
+		{"-holder", cliIssuer},
+		{"-format", "text"},
+		{"-parallel", "9"},
+	} {
+		var out, errOut bytes.Buffer
+		args := append(append([]string{"scan"}, extra...), assets...)
+		if err := runWith(args, multiScanDeps(&out, &errOut)); err == nil {
+			t.Errorf("scan %v: expected an error", extra)
+		}
+	}
+}

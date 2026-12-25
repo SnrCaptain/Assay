@@ -115,6 +115,8 @@ func runServeContext(parentCtx context.Context, args []string, log *slog.Logger)
 		"path to asset list file (one CODE-ISSUER per line, or attested.json format) for scheduled observation")
 	observeInterval := fs.Duration("observe-interval", 6*time.Hour,
 		"interval between scheduled scans of the asset list")
+	scanTimeout := fs.Duration("scan-timeout", api.DefaultScanTimeout,
+		"deadline for one /api/v1/scan or /api/v1/attestation request; must be positive")
 	scanRateDefault, scanRateEnvErr := envFloat64("ASSAY_SCAN_RATE", 0)
 	scanBurstDefault, scanBurstEnvErr := envInt("ASSAY_SCAN_BURST", defaultScanBurst)
 	exposureRateDefault, exposureRateEnvErr := envFloat64("ASSAY_EXPOSURE_RATE", api.DefaultExposureRate)
@@ -129,6 +131,8 @@ func runServeContext(parentCtx context.Context, args []string, log *slog.Logger)
 		"per-client /api/v1/exposure burst size (env ASSAY_EXPOSURE_BURST)")
 	trustedProxies := fs.String("trusted-proxies", "",
 		"comma-separated CIDRs of trusted reverse proxies whose X-Forwarded-For headers are trusted")
+	corsOrigin := fs.String("cors-origin", envOr("ASSAY_CORS_ORIGIN", "*"),
+		"allowed CORS origin for /api/ paths: \"*\" (default) allows any, empty disables, a specific origin is echoed only when it matches")
 	attestedPath := fs.String("attested", "",
 		"attested-set file (attested.json format) whose registry freshness /readyz reports; empty leaves it unconfigured")
 	registryRPC := fs.String("registry-rpc", envOr("ASSAY_RPC_URL", registry.DefaultRPCURL),
@@ -170,6 +174,9 @@ func runServeContext(parentCtx context.Context, args []string, log *slog.Logger)
 	if *historyRetention < 1 {
 		return usagef("serve: -history-retention must be at least 1, got %d", *historyRetention)
 	}
+	if err := checkTimeout("serve", "scan-timeout", *scanTimeout); err != nil {
+		return err
+	}
 
 	if len(networks) == 0 && scanName != "" {
 		// ASSAY_SCAN_NETWORK is the default for a single -network.
@@ -198,6 +205,7 @@ func runServeContext(parentCtx context.Context, args []string, log *slog.Logger)
 	// serves consults the same configured lists, attributed the same way, and
 	// records them in the observation history like any other evidence.
 	srv := api.NewServer(log)
+	srv.ScanTimeout = *scanTimeout
 	srv.ScanLimiter = limits.scanLimiter
 	srv.ExposureLimiter = limits.exposureLimiter
 	if *trustedProxies != "" {
@@ -207,6 +215,7 @@ func runServeContext(parentCtx context.Context, args []string, log *slog.Logger)
 		}
 		srv.TrustedProxies = proxies
 	}
+	srv.CORSOrigin = *corsOrigin
 	srv.Scanner = scanners[defaultNetwork]
 	if *verifierDir != "" {
 		module, err := api.LoadVerifierModule(*verifierDir)
@@ -289,7 +298,7 @@ func runServeContext(parentCtx context.Context, args []string, log *slog.Logger)
 		}
 	}
 
-	httpSrv := newHTTPServer(*addr, srv.Handler())
+	httpSrv := newHTTPServer(*addr, srv.Handler(), *scanTimeout)
 	// Open SSE streams only watch the request context, which Shutdown does not
 	// cancel. Registering the server's shutdown hook ends those streams so
 	// Shutdown returns promptly instead of hitting its ten-second deadline.
@@ -378,12 +387,16 @@ func serveRecording(s *scan.Scanner, recordDir, replayDir string, log *slog.Logg
 
 const serverWriteTimeoutMargin = 30 * time.Second
 
-func newHTTPServer(addr string, handler http.Handler) *http.Server {
+// newHTTPServer builds the production server. Its WriteTimeout must outlast
+// the longest handler deadline, the exposure page or a configured scan
+// timeout, or a slow scan's answer would be cut off mid-write.
+func newHTTPServer(addr string, handler http.Handler, scanTimeout time.Duration) *http.Server {
+	longest := max(api.DefaultExposureTimeout, scanTimeout)
 	return &http.Server{
 		Addr:              addr,
 		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
-		WriteTimeout:      api.DefaultExposureTimeout + serverWriteTimeoutMargin,
+		WriteTimeout:      longest + serverWriteTimeoutMargin,
 		IdleTimeout:       120 * time.Second,
 	}
 }
