@@ -130,6 +130,8 @@ func runServeContext(parentCtx context.Context, args []string, log *slog.Logger)
 		"per-client /api/v1/exposure burst size (env ASSAY_EXPOSURE_BURST)")
 	trustedProxies := fs.String("trusted-proxies", "",
 		"comma-separated CIDRs of trusted reverse proxies whose X-Forwarded-For headers are trusted")
+	corsOrigin := fs.String("cors-origin", envOr("ASSAY_CORS_ORIGIN", "*"),
+		"allowed CORS origin for /api/ paths: \"*\" (default) allows any, empty disables, a specific origin is echoed only when it matches")
 	attestedPath := fs.String("attested", "",
 		"attested-set file (attested.json format) whose registry freshness /readyz reports; empty leaves it unconfigured")
 	registryRPC := fs.String("registry-rpc", envOr("ASSAY_RPC_URL", registry.DefaultRPCURL),
@@ -212,6 +214,7 @@ func runServeContext(parentCtx context.Context, args []string, log *slog.Logger)
 		}
 		srv.TrustedProxies = proxies
 	}
+	srv.CORSOrigin = *corsOrigin
 	srv.Scanner = scanners[defaultNetwork]
 	if *verifierDir != "" {
 		module, err := api.LoadVerifierModule(*verifierDir)

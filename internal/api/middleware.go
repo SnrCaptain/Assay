@@ -129,26 +129,81 @@ func (s *Server) loggerFrom(ctx context.Context) *slog.Logger {
 	return slog.Default()
 }
 
-// withCORS applies a permissive CORS policy to every /api/ path: browser
-// front-end integrators call the same read-only GET endpoints that server
-// clients use. The UI is served same-origin and does not need these headers,
-// so they are limited to /api/ prefixes rather than applied globally.
+// corsOrigins returns the configured list of allowed CORS origins. An empty
+// result means CORS is disabled and no CORS headers are sent. The default
+// (NewServer) is ["*"], so the out-of-the-box behaviour is unchanged.
+func (s *Server) corsOrigins() []string {
+	out := []string{}
+	add := func(v string) {
+		for _, part := range strings.Split(v, ",") {
+			part = strings.TrimSpace(part)
+			if part != "" {
+				out = append(out, part)
+			}
+		}
+	}
+	add(s.CORSOrigin)
+	add(s.CorsOrigin)
+	add(s.AllowedOrigin)
+	for _, v := range s.CORSOrigins {
+		add(v)
+	}
+	for _, v := range s.CorsOrigins {
+		add(v)
+	}
+	for _, v := range s.AllowedOrigins {
+		add(v)
+	}
+	return out
+}
+
+// withCORS applies a CORS policy to every /api/ path: browser front-end
+// integrators call the same read-only GET endpoints that server clients use.
+// The UI is served same-origin and does not need these headers, so they are
+// limited to /api/ prefixes rather than applied globally.
 //
-// Policy: Allow-Origin: * (GET only, public data). Preflight OPTIONS is
-// answered with 204 and no body. The Allow-Headers list covers the
+// Policy: by default Allow-Origin: * (GET only, public data). Preflight
+// OPTIONS is answered with 204 and no body. The Allow-Headers list covers the
 // X-Request-Id input header the middleware accepts; the Expose-Headers list
 // covers the response headers consumers read.
+//
+// The allowed origin is configurable through Server.CORSOrigin (and the
+// -cors-origin flag): "*" allows any origin, "" disables CORS headers, and a
+// specific origin is echoed only when the request's Origin header matches.
 func (s *Server) withCORS(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, "/api/") {
-			w.Header().Set("Access-Control-Allow-Origin", "*")
+		if !strings.HasPrefix(r.URL.Path, "/api/") {
+			next.ServeHTTP(w, r)
+			return
+		}
+		origins := s.corsOrigins()
+		allowed := ""
+		if len(origins) > 0 {
+			if len(origins) == 1 && origins[0] == "*" {
+				allowed = "*"
+			} else {
+				reqOrigin := r.Header.Get("Origin")
+				for _, o := range origins {
+					if o == "*" {
+						allowed = "*"
+						break
+					}
+					if o == reqOrigin {
+						allowed = reqOrigin
+						break
+					}
+				}
+			}
+		}
+		if allowed != "" {
+			w.Header().Set("Access-Control-Allow-Origin", allowed)
 			w.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
 			w.Header().Set("Access-Control-Allow-Headers", "Accept, "+requestIDHeader)
 			w.Header().Set("Access-Control-Expose-Headers", requestIDHeader+", X-Assay-Undetermined, "+oldestEvidenceAgeHeader+", Retry-After, "+networkHeader)
-			if r.Method == http.MethodOptions {
-				w.WriteHeader(http.StatusNoContent)
-				return
-			}
+		}
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusNoContent)
+			return
 		}
 		next.ServeHTTP(w, r)
 	})

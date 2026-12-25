@@ -128,6 +128,17 @@ type Server struct {
 	// headers are trusted for client key extraction in rate limiters.
 	// When empty, X-Forwarded-For is never trusted and RemoteAddr is used directly.
 	TrustedProxies []*net.IPNet
+	// CORSOrigin is the origin allowed to call /api/ paths from a browser.
+	// "*" allows any origin (the default); an empty value disables CORS
+	// headers entirely. A specific origin is echoed only when the request's
+	// Origin header matches it. Comma-separated values allow several origins.
+	CORSOrigin string
+	// Aliases kept so callers and tests can use either spelling.
+	CorsOrigin     string
+	CORSOrigins    []string
+	CorsOrigins    []string
+	AllowedOrigin  string
+	AllowedOrigins []string
 	// eventsClients holds active SSE client channels and the network each one
 	// subscribed to, so a testnet stream never carries a pubnet transition.
 	eventsClients map[chan []byte]horizon.Network
@@ -152,7 +163,7 @@ type Server struct {
 // NewServer returns a Server backed by the production scanner and an in-memory
 // observation history that does not survive a restart.
 func NewServer(log *slog.Logger) *Server {
-	return &Server{Scanner: scan.New(), History: history.New(), Metrics: NewMetrics(), Log: log}
+	return &Server{Scanner: scan.New(), History: history.New(), Metrics: NewMetrics(), Log: log, CORSOrigin: "*"}
 }
 
 // Routes lists every route Handler registers, in the "METHOD /path" form

@@ -183,6 +183,7 @@ The serve command additionally accepts:
   -exposure-burst N       per-client /api/v1/exposure burst size (default 5; env ASSAY_EXPOSURE_BURST)
   -trusted-proxies CIDR[,CIDR...]
                           trusted reverse proxy CIDRs for rate limiting
+  -cors-origin ORIGIN     allowed CORS origin for /api/ paths (* default, empty disables)
   -attested FILE          attested-set file (attested.json format); /readyz
                           then reports the registry's attested, unattested
                           and stale counts for that set

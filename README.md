@@ -134,6 +134,10 @@ Read or change the code, or review a design.
 | [docs/multi-attestor.md](docs/multi-attestor.md) | Design (for review): approaches to multi-attestor writes, answering #88 |
 | [docs/automerge.md](docs/automerge.md) | The automerge bot: when it squash-merges automatically and how to fix a stalled PR |
 | [docs/testing.md](docs/testing.md) | Package-level testing guide: which test belongs where, and how CI runs them |
+| [docs/release-tag.md](docs/release-tag.md) | Annotated release tag message format and validation |
+| [docs/release-notes-policy.md](docs/release-notes-policy.md) | What release notes must say and how the release workflow checks them |
+| [docs/tag-message.md](docs/tag-message.md) | Required preimage and ABI lines in annotated release tags |
+| [docs/tag-policy.md](docs/tag-policy.md) | Release tag naming and validation policy |
 | [docs/automerge.md](docs/automerge.md) | How the automerge bot evaluates and merges pull requests, and how to dry-run changes |
 | [docs/mutation-catalogue.md](docs/mutation-catalogue.md) | The mutation catalogue and baseline: which mutations were applied by hand, and what the tests caught |
 | [docs/automerge.md](docs/automerge.md) | How the pull-request automerge bot decides whether to merge or leave guidance |

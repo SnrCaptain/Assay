@@ -17,11 +17,16 @@ the exposure page, the operational probes, and a single-file UI.
 
 ## CORS Policy
 
-Every `/api/v1/*` path sets `Access-Control-Allow-Origin: *`. Browser
-front-end integrators may call the read-only GET endpoints cross-origin
-without a proxy. Preflight `OPTIONS` requests to any `/api/` path are
-answered with `204 No Content`. The UI is served same-origin and does not
-carry these headers.
+By default every `/api/v1/*` path sets `Access-Control-Allow-Origin: *`.
+Browser front-end integrators may call the read-only GET endpoints
+ cross-origin without a proxy. Preflight `OPTIONS` requests to any `/api/`
+path are answered with `204 No Content`. The UI is served same-origin and does
+not carry these headers.
+
+The allowed origin is configurable with `assay serve -cors-origin` (or
+`ASSAY_CORS_ORIGIN`): `*` (the default) allows any origin, an empty value
+sends no CORS headers, and a specific origin is echoed only when the request's
+`Origin` header matches. Comma-separated values allow several origins.
 
 Exposed response headers: `X-Request-Id`, `X-Assay-Undetermined`,
 `X-Assay-Oldest-Evidence-Age`, `Retry-After`.

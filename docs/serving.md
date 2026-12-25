@@ -154,6 +154,7 @@ same set. [cli.md](cli.md) carries the usage text verbatim.
 | `-exposure-rate RPS` | `1` (`$ASSAY_EXPOSURE_RATE`) | Per-client refill rate for `GET /api/v1/exposure` in requests per second (must be `> 0`). |
 | `-exposure-burst N` | `5` (`$ASSAY_EXPOSURE_BURST`) | Per-client burst size for `GET /api/v1/exposure` (minimum 1). |
 | `-trusted-proxies CIDR[,CIDR...]` | empty | Peers whose `X-Forwarded-For` is trusted when keying rate limits. Required behind a proxy; see [Reverse proxy](#reverse-proxy). |
+| `-cors-origin ORIGIN` | `*` (env `ASSAY_CORS_ORIGIN`) | Allowed `Origin` for CORS on `/api/` paths: `*` allows any origin, empty disables CORS headers, and a specific origin is echoed only when the request's `Origin` header matches (env `ASSAY_CORS_ORIGIN`). |
 | `-attested FILE` | empty | Attested-set file in the [`attested.json`](../attested.json) format. `/readyz` then reports the registry's freshness for that set. |
 | `-registry-rpc URL` | `$ASSAY_RPC_URL`, else `https://soroban-testnet.stellar.org` | Soroban RPC that `-attested` reads `get_safety` through. |
 | `-staleness-window D` | the file's `cadence` | Age after which an attestation in the `-attested` set counts as stale. |
